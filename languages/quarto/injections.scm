@@ -8,47 +8,47 @@
   (info_string (language) @injection.language)
   (code_fence_content) @injection.content))
 
-; Quarto-specific code blocks with curly braces
+; Quarto-specific code blocks with curly braces (supports labels & options like {r my-plot, echo=false})
 ((fenced_code_block
   (info_string) @_lang
   (code_fence_content) @injection.content)
- (#match? @_lang "^\\{r\\}")
+ (#match? @_lang "^\\{r([\\s,}].*)?$")
  (#set! injection.language "r"))
 
 ((fenced_code_block
   (info_string) @_lang
   (code_fence_content) @injection.content)
- (#match? @_lang "^\\{python\\}")
+ (#match? @_lang "^\\{python([\\s,}].*)?$")
  (#set! injection.language "python"))
 
 ((fenced_code_block
   (info_string) @_lang
   (code_fence_content) @injection.content)
- (#match? @_lang "^\\{julia\\}")
+ (#match? @_lang "^\\{julia([\\s,}].*)?$")
  (#set! injection.language "julia"))
 
 ((fenced_code_block
   (info_string) @_lang
   (code_fence_content) @injection.content)
- (#match? @_lang "^\\{ojs\\}")
+ (#match? @_lang "^\\{ojs([\\s,}].*)?$")
  (#set! injection.language "javascript"))
 
 ((fenced_code_block
   (info_string) @_lang
   (code_fence_content) @injection.content)
- (#match? @_lang "^\\{dot\\}")
+ (#match? @_lang "^\\{dot([\\s,}].*)?$")
  (#set! injection.language "dot"))
 
 ((fenced_code_block
   (info_string) @_lang
   (code_fence_content) @injection.content)
- (#match? @_lang "^\\{mermaid\\}")
+ (#match? @_lang "^\\{mermaid([\\s,}].*)?$")
  (#set! injection.language "mermaid"))
 
 ((fenced_code_block
   (info_string) @_lang
   (code_fence_content) @injection.content)
- (#match? @_lang "^\\{(latex|tex)\\}")
+ (#match? @_lang "^\\{(latex|tex)([\\s,}].*)?$")
  (#set! injection.language "latex"))
 
 ; YAML front matter

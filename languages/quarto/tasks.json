@@ -1,0 +1,9 @@
+[
+  {
+    "label": "Quarto: Preview document",
+    "command": "quarto preview \"$ZED_FILE\"",
+    "reveal": "no_focus",
+    "allow_concurrent_runs": true,
+    "save": "current"
+  }
+]

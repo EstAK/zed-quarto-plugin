@@ -1,0 +1,17 @@
+[package]
+name = "quarto-lsp-proxy"
+version = "0.1.0"
+edition = "2021"
+description = "LSP multiplexer/proxy for embedded code blocks in Quarto (.qmd) documents"
+license = "MIT"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util", "io-std", "process", "sync", "time"] }
+url = "2"
+
+[[test]]
+name = "mock_lsp"
+path = "tests/mock_lsp.rs"
+harness = false
