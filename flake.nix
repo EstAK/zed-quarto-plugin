@@ -229,7 +229,7 @@
               },
               hidden: false,
               grammar: "markdown",
-              query_files: 4
+              query_files: 21
             } | .languages["Markdown Inline"] = {
               extension: "quarto",
               path: "languages/markdown-inline",

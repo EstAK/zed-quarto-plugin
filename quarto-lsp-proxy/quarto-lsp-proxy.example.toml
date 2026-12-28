@@ -1,0 +1,20 @@
+# Example configuration for quarto-lsp-proxy.
+# Place at:
+#   - Project root (or parent): .quarto-lsp-proxy.toml, quarto-lsp-proxy.toml, or .config/quarto-lsp-proxy.toml
+#   - User global: $XDG_CONFIG_HOME/quarto-lsp-proxy/config.toml (default: ~/.config/quarto-lsp-proxy/config.toml)
+# Or pass explicitly with: quarto-lsp-proxy --config /path/to/config.toml
+
+[languages.python]
+command = "ty"
+args = ["server"]
+# Optional overrides:
+# language_id = "python"
+# extension = "py"
+
+[languages.r]
+command = "R"
+args = ["--slave", "-e", "languageserver::run()"]
+
+# [languages.julia]
+# command = "julia"
+# args = ["--startup-file=no", "-e", "using LanguageServer; runserver()"]

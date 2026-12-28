@@ -20,6 +20,7 @@ struct OpenDoc {
 
 pub struct MultiplexerServer {
     config: ProxyConfig,
+    explicit_config_path: Option<std::path::PathBuf>,
     root_uri: Option<Value>,
     workspace_folders: Option<Value>,
     docs: HashMap<String, OpenDoc>,
@@ -41,9 +42,16 @@ impl Default for MultiplexerServer {
 
 impl MultiplexerServer {
     pub fn new() -> Self {
+        Self::with_config_path(None)
+    }
+
+    pub fn with_config_path(explicit_config_path: Option<std::path::PathBuf>) -> Self {
         let (diag_tx, diag_rx) = mpsc::unbounded_channel();
+        let mut config = ProxyConfig::with_defaults();
+        config.load_user_config();
         Self {
-            config: ProxyConfig::with_defaults(),
+            config,
+            explicit_config_path,
             root_uri: None,
             workspace_folders: None,
             docs: HashMap::new(),
@@ -104,6 +112,12 @@ impl MultiplexerServer {
             "initialize" => {
                 self.root_uri = params.get("rootUri").cloned();
                 self.workspace_folders = params.get("workspaceFolders").cloned();
+                if let Some(root_uri) = self.root_uri.as_ref() {
+                    self.config.load_project_config_from_uri(root_uri);
+                }
+                if let Some(path) = self.explicit_config_path.clone() {
+                    self.config.apply_toml_file(&path);
+                }
                 if let Some(init_opts) = params.get("initializationOptions") {
                     self.config.apply_json(init_opts);
                 }

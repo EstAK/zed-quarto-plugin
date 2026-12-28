@@ -36,7 +36,26 @@ Built-in defaults:
 - `python` → `basedpyright-langserver --stdio` (falls back to `pyright-langserver --stdio`)
 - `r` → `R --slave -e languageserver::run()`
 
-You can override or add language servers in Zed's `settings.json`:
+You can configure language servers in a TOML file (see `quarto-lsp-proxy/quarto-lsp-proxy.example.toml`):
+
+```toml
+[languages.python]
+command = "ty"
+args = ["server"]
+
+[languages.r]
+command = "R"
+args = ["--slave", "-e", "languageserver::run()"]
+```
+
+`quarto-lsp-proxy` loads configuration in order (later overrides earlier):
+1. Built-in defaults
+2. User config (`$XDG_CONFIG_HOME/quarto-lsp-proxy/config.toml` or `~/.config/quarto-lsp-proxy/config.toml`)
+3. Project config (`.quarto-lsp-proxy.toml`, `quarto-lsp-proxy.toml`, or `.config/quarto-lsp-proxy.toml` in the workspace root or a parent directory)
+4. Explicit `--config <path>` CLI argument
+5. Zed LSP settings (`lsp.quarto-lsp-proxy.settings.languages` in `settings.json`)
+
+You can also override or add language servers in Zed's `settings.json`:
 
 ```json
 {
