@@ -2,3 +2,4 @@ grammars/
 target/
 extension.wasm
 quarto-lsp-proxy/target/
+.direnv
