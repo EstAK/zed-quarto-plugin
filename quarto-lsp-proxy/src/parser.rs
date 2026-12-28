@@ -317,6 +317,17 @@ pub fn remap_response_to_qmd(
 
             // Only adjust ranges belonging to this virtual document (not external files like site-packages!)
             if !is_other_file {
+                // Handle a bare LSP Range object `{ "start": ..., "end": ... }` (e.g. from `prepareRename`)
+                if map.contains_key("start") && map.contains_key("end") {
+                    if let Some(start) = map.get_mut("start") {
+                        remap_position_to_qmd(start, doc, lang);
+                    }
+                    if let Some(end) = map.get_mut("end") {
+                        remap_position_to_qmd(end, doc, lang);
+                    }
+                    return;
+                }
+
                 for range_key in [
                     "range",
                     "insert",
@@ -349,6 +360,83 @@ pub fn remap_response_to_qmd(
             }
         }
         _ => {}
+    }
+}
+
+/// Remap an LSP `WorkspaceEdit` (`changes` map and/or `documentChanges` array) from virtual
+/// coordinates and URI back to the `.qmd` file. External file edits are preserved untouched.
+pub fn remap_workspace_edit_to_qmd(
+    value: &mut Value,
+    virtual_uri: &str,
+    qmd_uri: &str,
+    doc: &ParsedDocument,
+    lang: &str,
+) {
+    let Some(root) = value.as_object_mut() else {
+        return;
+    };
+
+    // Format A: `changes: { "<uri>": [TextEdit, ...] }`
+    if let Some(Value::Object(changes)) = root.get_mut("changes") {
+        if let Some(Value::Array(edits)) = changes.remove(virtual_uri) {
+            let remapped: Vec<Value> = edits
+                .into_iter()
+                .filter_map(|mut edit| {
+                    let start_line = edit
+                        .pointer("/range/start/line")
+                        .and_then(Value::as_u64)? as u32;
+                    doc.indent_for(lang, start_line)?;
+                    if let Some(r) = edit.get_mut("range") {
+                        remap_range_to_qmd(r, doc, lang);
+                    }
+                    Some(edit)
+                })
+                .collect();
+            if !remapped.is_empty() {
+                if let Some(Value::Array(existing)) = changes.get_mut(qmd_uri) {
+                    existing.extend(remapped);
+                } else {
+                    changes.insert(qmd_uri.to_string(), Value::Array(remapped));
+                }
+            }
+        }
+    }
+
+    // Format B: `documentChanges: [ TextDocumentEdit | CreateFile | RenameFile | DeleteFile ]`
+    if let Some(Value::Array(doc_changes)) = root.get_mut("documentChanges") {
+        for item in doc_changes.iter_mut() {
+            let matches_virtual = item
+                .pointer("/textDocument/uri")
+                .and_then(Value::as_str)
+                == Some(virtual_uri);
+            if !matches_virtual {
+                continue;
+            }
+            let Some(obj) = item.as_object_mut() else {
+                continue;
+            };
+            if let Some(td) = obj.get_mut("textDocument").and_then(Value::as_object_mut) {
+                td.insert("uri".to_string(), Value::String(qmd_uri.to_string()));
+                // Virtual document version differs from Zed's `.qmd` buffer version; set null to apply cleanly.
+                td.insert("version".to_string(), Value::Null);
+            }
+            if let Some(Value::Array(edits)) = obj.get_mut("edits") {
+                let remapped: Vec<Value> = std::mem::take(edits)
+                    .into_iter()
+                    .filter_map(|mut edit| {
+                        let start_line = edit
+                            .pointer("/range/start/line")
+                            .and_then(Value::as_u64)? as u32;
+                        doc.indent_for(lang, start_line)?;
+                        if let Some(r) = edit.get_mut("range") {
+                            remap_range_to_qmd(r, doc, lang);
+                        }
+                        Some(edit)
+                    })
+                    .collect();
+                *edits = remapped;
+            }
+        }
     }
 }
 
@@ -501,5 +589,74 @@ z = x + 1
         remap_response_to_qmd(&mut ext_loc, &virt_uri, qmd_uri, &doc, "python");
         assert_eq!(ext_loc["uri"], "file:///usr/lib/python3/os.py");
         assert_eq!(ext_loc["range"]["start"]["character"], 0);
+    }
+
+    #[test]
+    fn remaps_workspace_edit_changes_and_document_changes() {
+        let qmd = "  ```{python}\n  foo = 1\n  ```\n\n```{python}\nprint(foo)\n```\n";
+        let doc = ParsedDocument::parse(qmd);
+        let qmd_uri = "file:///tmp/doc.qmd";
+        let virt_uri = make_virtual_uri(qmd_uri, "py");
+
+        // Test `changes` format with indented chunk + non-indented chunk + external file
+        let mut edit_a = json!({
+            "changes": {
+                virt_uri.clone(): [
+                    {
+                        "range": { "start": { "line": 1, "character": 0 }, "end": { "line": 1, "character": 3 } },
+                        "newText": "bar"
+                    },
+                    {
+                        "range": { "start": { "line": 5, "character": 6 }, "end": { "line": 5, "character": 9 } },
+                        "newText": "bar"
+                    }
+                ],
+                "file:///tmp/other.py": [
+                    {
+                        "range": { "start": { "line": 0, "character": 0 }, "end": { "line": 0, "character": 3 } },
+                        "newText": "bar"
+                    }
+                ]
+            }
+        });
+        remap_workspace_edit_to_qmd(&mut edit_a, &virt_uri, qmd_uri, &doc, "python");
+        assert!(edit_a["changes"].get(&virt_uri).is_none());
+        let qmd_edits = edit_a["changes"][qmd_uri].as_array().unwrap();
+        assert_eq!(qmd_edits.len(), 2);
+        assert_eq!(qmd_edits[0]["range"]["start"]["character"], 2);
+        assert_eq!(qmd_edits[0]["range"]["end"]["character"], 5);
+        assert_eq!(qmd_edits[1]["range"]["start"]["character"], 6);
+        assert_eq!(edit_a["changes"]["file:///tmp/other.py"][0]["range"]["start"]["character"], 0);
+
+        // Test `documentChanges` format resets version to null and remaps indent
+        let mut edit_b = json!({
+            "documentChanges": [
+                {
+                    "textDocument": { "uri": virt_uri.clone(), "version": 7 },
+                    "edits": [
+                        {
+                            "range": { "start": { "line": 1, "character": 0 }, "end": { "line": 1, "character": 3 } },
+                            "newText": "bar"
+                        }
+                    ]
+                }
+            ]
+        });
+        remap_workspace_edit_to_qmd(&mut edit_b, &virt_uri, qmd_uri, &doc, "python");
+        assert_eq!(edit_b["documentChanges"][0]["textDocument"]["uri"], qmd_uri);
+        assert!(edit_b["documentChanges"][0]["textDocument"]["version"].is_null());
+        assert_eq!(
+            edit_b["documentChanges"][0]["edits"][0]["range"]["start"]["character"],
+            2
+        );
+
+        // Test bare Range from `prepareRename`
+        let mut prep = json!({
+            "start": { "line": 1, "character": 0 },
+            "end": { "line": 1, "character": 3 }
+        });
+        remap_response_to_qmd(&mut prep, &virt_uri, qmd_uri, &doc, "python");
+        assert_eq!(prep["start"]["character"], 2);
+        assert_eq!(prep["end"]["character"], 5);
     }
 }

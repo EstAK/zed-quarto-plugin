@@ -158,6 +158,9 @@ impl ChildLsp {
                             "documentationFormat": ["markdown", "plaintext"]
                         }
                     },
+                    "rename": {
+                        "prepareSupport": true
+                    },
                     "publishDiagnostics": {}
                 }
             }

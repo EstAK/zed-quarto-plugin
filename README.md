@@ -14,7 +14,11 @@ Quarto support for the [Zed editor](https://zed.dev) (officially supported on **
 - Outline view for document navigation (headings)
 - Code snippets for common Quarto patterns (`r`, `py`, `note`, `yaml`)
 - Bundled `Quarto: Preview document` task (`quarto preview "$ZED_FILE"`)
-- Embedded code-block LSP intelligence via `quarto-lsp-proxy` (completion, hover, go-to-definition, signature help, and diagnostics inside code chunks)
+- Embedded code-block LSP intelligence via `quarto-lsp-proxy` (completion, hover, go-to-definition, signature help, symbol rename, and diagnostics inside code chunks)
+- Quarto prose cross-references (`@fig-*`, `@tbl-*`, `@sec-*`, etc.) & file inclusions (`{{< include foo.qmd >}}`):
+  - Autocomplete on `@` across labels in the current file and recursively included files (`#| label:` and `{#...}`)
+  - Go-to-definition for `@` references and go-to-file (+ clickable links) for `{{< include ... >}}`
+  - C-`#include`-style highlighting for `{{< include ... >}}` and `@` references via LSP semantic tokens
 - Designed to run side-by-side with the official [Panache](https://github.com/jolars/panache) Zed extension for Quarto prose formatting, linting, and citation features
 
 ## Installation
@@ -76,6 +80,24 @@ You can also override or add language servers in Zed's `settings.json`:
 ```
 
 If `quarto-lsp-proxy` is not on `PATH`, you can point to it explicitly via `lsp.quarto-lsp-proxy.binary.path`.
+
+### Enabling Semantic Highlighting & LSP Priority
+
+Zed disables LSP semantic tokens by default, and when running side-by-side with the official **Panache** extension, `quarto-lsp-proxy` must be listed first so Zed routes `rename` and `semanticTokens` (for code blocks, `{{< include ... >}}`, and cross-file `@ref` labels) to it:
+
+```json
+{
+  "languages": {
+    "Quarto": {
+      "semantic_tokens": "combined",
+      "language_servers": [
+        "quarto-lsp-proxy",
+        "panache-language-server"
+      ]
+    }
+  }
+}
+```
 
 ## Snippets
 

@@ -118,6 +118,52 @@ async fn main() {
                 });
                 let _ = write_message(&mut writer, &resp).await;
             }
+            "textDocument/prepareRename" => {
+                let line = params.pointer("/position/line").and_then(Value::as_u64).unwrap_or(0);
+                let ch = params.pointer("/position/character").and_then(Value::as_u64).unwrap_or(0);
+                let resp = json!({
+                    "jsonrpc": "2.0",
+                    "id": id.unwrap_or(Value::Null),
+                    "result": {
+                        "range": {
+                            "start": { "line": line, "character": ch },
+                            "end": { "line": line, "character": ch + 1 }
+                        },
+                        "placeholder": "x"
+                    }
+                });
+                let _ = write_message(&mut writer, &resp).await;
+            }
+            "textDocument/rename" => {
+                let uri = params
+                    .pointer("/textDocument/uri")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                let line = params.pointer("/position/line").and_then(Value::as_u64).unwrap_or(0);
+                let ch = params.pointer("/position/character").and_then(Value::as_u64).unwrap_or(0);
+                let new_name = params
+                    .get("newName")
+                    .and_then(Value::as_str)
+                    .unwrap_or("renamed");
+                let resp = json!({
+                    "jsonrpc": "2.0",
+                    "id": id.unwrap_or(Value::Null),
+                    "result": {
+                        "changes": {
+                            uri: [
+                                {
+                                    "range": {
+                                        "start": { "line": line, "character": ch },
+                                        "end": { "line": line, "character": ch + 1 }
+                                    },
+                                    "newText": new_name
+                                }
+                            ]
+                        }
+                    }
+                });
+                let _ = write_message(&mut writer, &resp).await;
+            }
             "shutdown" => {
                 let resp = json!({
                     "jsonrpc": "2.0",

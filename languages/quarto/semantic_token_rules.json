@@ -1,0 +1,14 @@
+[
+  {
+    "token_type": "macro",
+    "style": ["preproc", "keyword"]
+  },
+  {
+    "token_type": "string",
+    "style": ["string"]
+  },
+  {
+    "token_type": "label",
+    "style": ["link_text", "label", "constant"]
+  }
+]
